@@ -27,6 +27,35 @@
 }
 @media print{#kinTip{display:none!important}}
 </style><script>
+function atlasDate(dt){
+ if(!dt)return '';
+ const months='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
+ for(const [prefix,label] of [['ABT ','ок. '],['BEF ','до '],['AFT ','после '],['EST ','ок. ']]){
+  if(dt.startsWith(prefix))return label+atlasDate(dt.slice(prefix.length))
+ }
+ if(dt.startsWith('@#DJULIAN@ '))return atlasDate(dt.slice('@#DJULIAN@ '.length))+' ст. ст.';
+ if(dt.startsWith('BET '))return dt.slice(4).split(' AND ').map(atlasDate).join('–');
+ const m=dt.match(/^(?:(\d{1,2}) )?([A-Z]{3}) (\d{4})$/);
+ if(!m||!months.includes(m[2]))return dt;
+ const month=months.indexOf(m[2]);
+ if(!m[1])return ['янв.','февр.','март','апр.','май','июнь','июль','авг.','сент.','окт.','нояб.','дек.'][month]+' '+m[3];
+ return [m[1],month+1,m[3]].map(n=>String(n).padStart(2,'0')).join('.')
+}
+function atlasLifeDates(q){
+ const fmt=tag=>{
+  const hasDate=e=>e.tag===tag&&e.date;
+  const events=q.candidateEvents?.some(hasDate)?q.candidateEvents:q.ev;
+  return [...new Set(events.filter(hasDate).map(e=>atlasDate(e.date)))].join(' / ')
+ };
+ const birth=fmt('BIRT'),death=fmt('DEAT');
+ return [birth,death?'† '+death:''].filter(Boolean).join(' · ')
+}
+function atlasProfileDates(q){
+ const dates=atlasLifeDates(q);
+ if(!dates)return '';
+ const note=q.identityHypothesis?'Вероятное совпадение':q.tentative?'Требует проверки':'';
+ return dates+(note?' · '+note:'')
+}
 function isRecordedCouple(k,fam){
  return !!(fam?.mar||fam?.div||['F6','F7','F10','F14','F16','F21','F23','F34','F38','F41','F44','F47'].includes(k))
 }
@@ -169,7 +198,7 @@ function sources(){modal('Каталог источников','<h2>Источн
 const eventNames={BIRT:'Рождение',DEAT:'Смерть',BURI:'Погребение',BAPM:'Крещение',CHR:'Крещение',OCCU:'Занятие',RESI:'Место жительства',EDUC:'Образование',EVEN:'Событие'};
 let cardOwner=null;
 function person(id){const p=pp[id];if(!p)return;cardOwner=id;const oi=seq(id),legacy=(typeof P!=='undefined'&&P[oi])?P[oi]:null;
-let s='<div class="la-profile-intro">'+(p.familyPhoto?'<img style="width:100px;height:100px;object-fit:cover;border-radius:50%" src="'+esc(p.familyPhoto.src)+'" alt="'+esc(p.familyPhoto.label)+'">':(publicPortrait(id)?'<img style="width:100px;height:100px;object-fit:cover;border-radius:50%" src="'+publicPortrait(id)+'" alt="">':''))+'<div>'+(legacy?'<div class="la-kicker">'+esc(legacy[2])+'</div>':'')+'<h2>'+esc(nm(id))+'</h2></div></div>';if(p.unnamed)s+='<p>Имя не записано. Использована подпись из семейных сведений; буквы, где они есть, различают карточки, но не порядок рождения.</p>';if(p.names.length>1)s+='<p>Другие варианты имени: '+p.names.slice(1).map(esc).join('; ')+'</p>';
+let s='<div class="la-profile-intro">'+(p.familyPhoto?'<img style="width:100px;height:100px;object-fit:cover;border-radius:50%" src="'+esc(p.familyPhoto.src)+'" alt="'+esc(p.familyPhoto.label)+'">':(publicPortrait(id)?'<img style="width:100px;height:100px;object-fit:cover;border-radius:50%" src="'+publicPortrait(id)+'" alt="">':''))+'<div>'+(legacy?'<div class="la-kicker">'+esc(legacy[2])+'</div>':'')+'<h2>'+esc(nm(id))+'</h2>'+(atlasLifeDates(p)?'<div class="la-life-dates" style="color:#634827;font:600 16px/1.5 Georgia,serif">'+esc(atlasProfileDates(p))+'</div>':'')+'</div></div>';if(p.unnamed)s+='<p>Имя не записано. Использована подпись из семейных сведений; буквы, где они есть, различают карточки, но не порядок рождения.</p>';if(p.names.length>1)s+='<p>Другие варианты имени: '+p.names.slice(1).map(esc).join('; ')+'</p>';
 s+='<button class="la-action" data-locate="'+id+'">Показать на дереве</button>'+(legacy?'<button data-legacy-person="'+id+'">Первоначальная карточка</button>':'');if(legacy&&legacy[6])s+='<div class="la-intro-note"><p>'+esc(legacy[6])+'</p></div>';
 if(p.familyPhoto){const z=p.familyPhoto;s+='<aside class="la-origin" style="border-color:#81976c"><h3>Семейная фотография</h3><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><img src="'+esc(z.src)+'" style="width:145px;height:145px;object-fit:cover;border-radius:8px;border:2px solid #81976c" alt="'+esc(z.label)+'"><div><p>'+esc(z.label)+'</p><p>Снимок предоставлен семьёй; происхождение и ограничения описаны в источнике.</p><button data-source="'+esc(z.source)+'">Семейный источник</button></div></div></aside>'}
 if(p.identityHypothesis?.kind==='memorial-match'){const z=p.identityHypothesis;s+='<aside class="la-origin" style="border-color:#b98d47"><h3>Вероятное совпадение · не подтверждённая идентификация</h3><div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap"><figure style="margin:0;max-width:155px"><img src="'+esc(z.portrait.src)+'" style="display:block;width:140px;height:140px;object-fit:cover;border-radius:8px;border:2px solid #c6a56d" alt="'+esc(z.portrait.label)+'"><figcaption style="font-size:11px;line-height:1.35;color:#756149">'+esc(z.portrait.label)+'</figcaption></figure><div><p><b>Исходная семейная запись:</b> '+esc(z.originalLabel)+'</p><p><b>На памятнике:</b> '+esc(z.candidateName)+'</p><p><b>Предполагаемые даты:</b> '+esc(z.birth)+' – '+esc(z.death)+'</p><p><b>Страна в открытой записи:</b> '+esc(z.country)+'</p><p>'+esc(z.warning)+'</p><button class="la-action" data-source="'+esc(z.source)+'">Открыть мемориальный источник</button></div></div></aside>'}
@@ -458,8 +487,8 @@ function foliage(routes){const leaves=[],occupied=[];let j=0;
  for(const [k,t] of Object.entries(G.groveTrunks||{}))if(selected.has(t.rootId))route(t.points,k,20);
  for(const r of routes)if(r.type==='child'&&r.points)route(r.points,groveOf(r.b),10);
  return leaves.join('')}
-function fullDate(dt){if(!dt)return '';for(const [key,label] of [['ABT ','ок. '],['BEF ','до '],['AFT ','после '],['EST ','ок. ']])if(dt.startsWith(key))return label+fullDate(dt.slice(key.length));let x=dt.replace(/^@#DJULIAN@ /,'');let m=x.match(/^(\d{1,2}) ([A-Z]{3}) (\d{4})$/);const months={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};if(m){const a=[m[1],months[m[2]]||m[2],m[3]].map(z=>String(z).padStart(2,'0')).join('.');return a+(dt.includes('@#DJULIAN@')?' ст.ст.':'')}return x.replace('ABT ','ок. ').replace('BET ','').replace(' AND ','–').replace('BEF ','до ').replace('AFT ','после ')}
-function medallionDates(id){const q=p[id],evs=q.candidateEvents?.length?q.candidateEvents:q.ev,fmt=t=>[...new Set((evs.some(e=>e.tag===t&&e.date)?evs:q.ev).filter(e=>e.tag===t&&e.date).map(e=>(q.tentative||q.provenance==='updated')?fullDate(e.date):e.date.match(/\d{4}/g)?.join('–')||fullDate(e.date)))].join(' / '),b=fmt('BIRT'),a=fmt('DEAT');return [b,a?'† '+a:''].filter(Boolean).join(' · ')}
+const fullDate=atlasDate;
+function medallionDates(id){return atlasLifeDates(p[id])}
 const suppliedPortrait=id=>p[id]?.familyPhoto||p[id]?.identityHypothesis?.portrait||null; const hasPortrait=id=>{const k=n(id);return !!suppliedPortrait(id)||(typeof portraits!=='undefined'&&k!==35&&k!==36&&!!portraits[k])};
 function photoMedal(id,w,h){if(!hasPortrait(id))return '';const z=suppliedPortrait(id),a=portraits[n(id)],size=71,cx=0,cy=-44,x=cx-size/2,y=cy-size/2;return '<g class="gv-photo" aria-label="Портрет из семейного архива"><circle class="gv-medal-rim" cx="0" cy="'+cy+'" r="40" fill="#e5bf79" stroke-width="4.1"/><circle cx="0" cy="'+cy+'" r="36.4" fill="#e3cd99" stroke="#866334" stroke-width="1.8"/>'+(z?'<defs><clipPath id="medal-'+id+'"><circle cx="0" cy="'+cy+'" r="35.5"/></clipPath></defs><image class="'+(p[id].identityHypothesis?'gv-probable-portrait':'gv-supplied-portrait')+'" x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" preserveAspectRatio="xMidYMid slice" clip-path="url(#medal-'+id+')" href="'+E(z.src)+'" aria-label="'+E(z.label)+'"/>':'<foreignObject x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" style="pointer-events:none"><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;border-radius:50%;overflow:hidden;position:relative;background:#ddd2b4;border:1px solid #a48a55;box-sizing:border-box"><img data-src="'+E(a[0])+'" alt="" draggable="false" style="position:absolute;width:'+a[1]+'%;left:'+a[2]+'%;top:'+a[3]+'%;height:auto;max-width:none;filter:saturate(.78)"/></div></foreignObject>')+'<path d="M-10 -83 Q0 -90 10 -83M-32 -30Q-45 -25 -45 -17Q-36 -20 -26 -15M32 -30Q45 -25 45 -17Q36 -20 26 -15" fill="none" stroke="#9a773a" stroke-width="2.3" stroke-linecap="round"/></g>'}
 function confirmedFamilyPhotoPlate(id,q,x,y,w,h){
@@ -478,7 +507,7 @@ function plate(id){const q=p[id],[x,y,w,h]=pos[id];if(q.identityHypothesis?.kind
  let cl='eg-plate gv-medallion origin-'+pro+(q.tentative?' gv-provisional':'')+(id==='I1'||id==='I59'?' root':'')+(image?' gv-with-photo':'');
  let inside='';if(image){inside=photoMedal(id,w,h)+'<g transform="translate(0 15)"><path class="eg-shape" filter="url(#egLifts)" d="'+shape(w,60)+'"/><path class="eg-rule" d="'+shape(w-7,53)+'"/>'+txt(a,-7,18.4,contentW,'eg-last')+(b?txt(b,6.8,14.8,contentW,'eg-name'):'')+txt(dates,19,11.8,contentW,'eg-year')+'</g>'}
  else{const ny=flag?-17:-12,suby=flag?1:8,dy=flag?18:28;inside='<path class="eg-shape" filter="url(#egLifts)" d="'+shape(w,h)+'"/><path class="eg-rule" d="'+shape(w-9,h-8)+'"/><path d="M-16 '+(-h/2+7)+'q7 -7 16 -7q9 0 16 7M-15 '+(h/2-5)+'q15 8 30 0" fill="none" stroke="#b59b61" stroke-width="1.5"/>'+txt(a,b?ny:ny+9,24,contentW,'eg-last')+(b?txt(b,suby,20,contentW,'eg-name'):'')+txt(dates,dy,15.1,contentW,'eg-year')+(flag?txt(flag,33,13.8,contentW,'gv-flag'):'')}
- return '<g class="'+cl+'" data-id="'+id+'" data-origin="'+pro+'" data-tentative="'+!!q.tentative+'" transform="translate('+x+' '+y+')" tabindex="0" role="button" aria-label="'+E(name+(flag?' · Familio, требует проверки':''))+'"><title>'+E(name+' · '+dates+(flag?' · Familio: пользовательское древо; архивный акт не проверен':''))+'</title>'+'<rect class="cp-hit" x="'+(-w/2)+'" y="'+(-h/2-(image?40:0))+'" width="'+w+'" height="'+(h+(image?40:0))+'" fill="transparent" pointer-events="all"/>'+inside+'</g>'
+ return '<g class="'+cl+'" data-id="'+id+'" data-origin="'+pro+'" data-tentative="'+!!q.tentative+'" transform="translate('+x+' '+y+')" tabindex="0" role="button" aria-label="'+E(name+' · '+dates+(flag?' · Familio, требует проверки':''))+'"><title>'+E(name+' · '+dates+(flag?' · Familio: пользовательское древо; архивный акт не проверен':''))+'</title>'+'<rect class="cp-hit" x="'+(-w/2)+'" y="'+(-h/2-(image?40:0))+'" width="'+w+'" height="'+(h+(image?40:0))+'" fill="transparent" pointer-events="all"/>'+inside+'</g>'
 }
 function candidateStamp(){const blocks=d.candidates||[],s=[];for(const [side,box] of Object.entries(G.islands||{})){const [x0,y0,x1,y1]=box,ids=blocks.map((c,j)=>[c,j]).filter(([c])=>(c.display.includes('Липенков')?'denis':'nastya')===side);if(!ids.length)continue;const q=v[view],show=view==='all'||view===side||q.group==='surname'&&((side==='denis'&&q.name.includes('Липенков'))||(side==='nastya'&&q.name.includes('Лапко')));if(!show)continue;
  s.push('<g class="gv-island" transform="translate('+x0+' '+y0+')"><rect x="1" y="1" width="'+(x1-x0-2)+'" height="'+(y1-y0-2)+'" rx="16" fill="#f4ead1" stroke="#99754b" stroke-width="4" stroke-dasharray="13 9"/><text x="'+(x1-x0)/2+'" y="32" text-anchor="middle" font-size="23" fill="#7d5230">Архивные кандидаты — связь с семьёй не установлена</text>');
@@ -634,7 +663,7 @@ function showTip(a){
   const bits=nm(i).split(' ');
   return bits.length===3&&/(ич|вна|чна)$/.test(bits[1])?bits[0]+' '+bits[2]:nm(i)
  };
- const intro='<strong>'+E(nm(id))+'</strong>'+(dates?'<small>'+E(dates.replace(' · † ',' — '))+'</small>':'')+(p[id].tentative||list.some(([i])=>p[i].tentative)?'<small>Есть сведения из Familio для проверки</small>':'');
+ const intro='<strong>'+E(nm(id))+'</strong>'+(dates?'<small>'+E(dates.replace(' · † ',' — '))+'</small>':'')+(p[id].identityHypothesis?'<small>Вероятное совпадение</small>':'')+(p[id].tentative||list.some(([i])=>p[i].tentative)?'<small>Есть сведения из Familio для проверки</small>':'');
  let count=Math.min(6,list.length);tip.hidden=false;
  do{
   const rows=list.slice(0,count).map(([i,l])=>'<dt>'+E(l)+'</dt><dd>'+E(brief(i))+'</dd>').join('');
